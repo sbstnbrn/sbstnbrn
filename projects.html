@@ -213,6 +213,17 @@
   </footer>
 
   <script>
+    // Cursor-Farbe an den Passwort-Gate-Zustand anpassen (weiß auf dunklem Gate,
+    // schwarz auf der hellen Seite dahinter)
+    const cursor = document.getElementById('cursor');
+    const cursorRing = document.getElementById('cursorRing');
+    function updateGateCursor() {
+      const unlocked = gate.classList.contains('unlocked');
+      const col = unlocked ? '#0a0a0a' : '#f5f5f3';
+      cursor.style.background = col;
+      cursorRing.style.borderColor = col;
+    }
+
     // Passwort-Gate (leichte Hürde, kein echter Zugriffsschutz — der Seiteninhalt
     // wird trotzdem an jeden Besucher ausgeliefert)
     const GATE_HASH = 'df87bfa7519bb406db71792f7ac863b0c686312b5f35a50068109e03ee6dbcb8';
@@ -232,6 +243,7 @@
     } else {
       gateInput.focus();
     }
+    updateGateCursor();
 
     gateForm.addEventListener('submit', async e => {
       e.preventDefault();
@@ -239,6 +251,7 @@
       if (hash === GATE_HASH) {
         localStorage.setItem(GATE_KEY, '1');
         gate.classList.add('unlocked');
+        updateGateCursor();
       } else {
         gateInput.classList.add('error');
         gateError.classList.add('show');
@@ -253,8 +266,6 @@
 
     // Custom cursor – only on non-touch devices
     const isTouchDevice = () => window.matchMedia('(hover: none)').matches;
-    const cursor = document.getElementById('cursor');
-    const cursorRing = document.getElementById('cursorRing');
     if (!isTouchDevice()) {
       document.body.style.cursor = 'none';
       let mouseX = 0, mouseY = 0, ringX = 0, ringY = 0;
