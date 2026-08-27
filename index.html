@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>s_b_st__n b_rn</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:wght@300;400;500&display=swap');
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #000; --text: #fff; --accent: #c9a96e;
+      --accent2: #7fbfb0; --muted: #555; --slot-border: #444;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-weight: 300; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; overflow: hidden; position: relative;
+      user-select: none; touch-action: none;
+    }
+    .cursor { position: fixed; width: 10px; height: 10px; background: #fff; border-radius: 50%; pointer-events: none; z-index: 9999; transform: translate(-50%, -50%); transition: width 0.3s ease, height 0.3s ease; }
+    .cursor-ring { position: fixed; width: 36px; height: 36px; border: 1px solid #fff; border-radius: 50%; pointer-events: none; z-index: 9998; transform: translate(-50%, -50%); transition: width 0.3s ease, height 0.3s ease; }
+    #fadeOverlay {
+      position: fixed; inset: 0; background: #000;
+      opacity: 0; pointer-events: none; z-index: 200;
+      transition: opacity 0.9s ease;
+    }
+    #fadeOverlay.fade-out { opacity: 1; pointer-events: all; }
+    .logo {
+      position: fixed; top: 24px; left: 24px; z-index: 50;
+      font-family: 'Playfair Display', serif; font-weight: 900;
+      font-size: 1.1rem; letter-spacing: -0.02em;
+      color: var(--text); text-decoration: none;
+      opacity: 0; animation: fadeUp 0.8s ease 2.5s forwards;
+    }
+    .btn-group {
+      position: fixed; top: 24px; right: 24px;
+      display: flex; gap: 20px; z-index: 50;
+      opacity: 0; animation: fadeUp 0.8s ease 2.5s forwards;
+    }
+    .reload-btn, .skip-btn {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 5px; cursor: pointer; color: var(--muted); transition: color 0.2s;
+    }
+    .reload-btn:hover, .skip-btn:hover { color: #fff; }
+    .reload-btn svg, .skip-btn svg {
+      width: 18px; height: 18px;
+      transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    .reload-btn:hover svg { transform: rotate(180deg); }
+    .skip-btn:hover svg   { transform: scale(1.2); }
+    .reload-btn span, .skip-btn span { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
+    .glow-1 {
+      position: fixed; width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(201,169,110,0.06) 0%, transparent 70%);
+      top: -150px; left: -150px; pointer-events: none;
+    }
+    .glow-2 {
+      position: fixed; width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(127,191,176,0.05) 0%, transparent 70%);
+      bottom: -100px; right: -100px; pointer-events: none;
+    }
+    .scene { display: flex; flex-direction: column; align-items: center; gap: 60px; position: relative; z-index: 10; }
+    .label { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); text-transform: uppercase; opacity: 0; animation: fadeUp 0.8s ease 0.3s forwards; }
+    .name-row { display: flex; align-items: flex-end; gap: 2px; flex-wrap: wrap; justify-content: center; padding: 0 16px; width: 100%; }
+    .word { display: flex; align-items: flex-end; gap: 2px; }
+    .word + .word { margin-left: 12px; }
+    .char { width: clamp(28px, 6vw, 44px); height: clamp(40px, 8vw, 56px); display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: clamp(26px, 5.5vw, 42px); color: var(--text); position: relative; }
+    .char.consonant { opacity: 0; animation: revealChar 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .char.slot { border-bottom: 2px solid var(--slot-border); cursor: default; transition: border-color 0.2s, background 0.15s; }
+    .char.slot.drag-over { border-color: var(--accent); background: rgba(201,169,110,0.08); }
+    .char.slot.filled { border-color: transparent; }
+    .char.slot .placed-vowel { font-family: 'Playfair Display', serif; font-size: clamp(26px, 5.5vw, 42px); color: var(--accent); animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; cursor: grab; }
+    .char.slot.correct .placed-vowel { color: var(--accent); }
+    .char.slot.wrong   .placed-vowel { color: #e05555; }
+    .vowel-pool { position: fixed; bottom: 0; left: 0; right: 0; height: 90px; pointer-events: none; z-index: 20; }
+    .vowel-token { position: absolute; bottom: 20px; width: clamp(28px, 6vw, 56px); height: clamp(28px, 6vw, 56px); background: transparent; border: none; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: clamp(26px, 5.5vw, 42px); color: var(--accent); cursor: grab; pointer-events: all; opacity: 0; }
+    .vowel-token:hover { color: #fff; }
+    .vowel-token.used  { opacity: 0 !important; pointer-events: none; }
+    #ghost { position: fixed; pointer-events: none; z-index: 9999; font-family: 'Playfair Display', serif; font-size: clamp(26px, 5.5vw, 42px); color: #fff; transform: translate(-50%, -50%); display: none; }
+    .progress-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; animation: fadeUp 0.8s ease 1.5s forwards; }
+    .progress-label { font-size: 10px; letter-spacing: 0.25em; color: var(--muted); text-transform: uppercase; }
+    .progress-bar { width: 120px; height: 1px; background: var(--slot-border); position: relative; overflow: hidden; }
+    .progress-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); width: 0%; transition: width 0.4s ease; }
+    .hint { font-size: 10px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; }
+    .success-overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.92); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+    .success-overlay.show { opacity: 1; pointer-events: all; }
+    .success-name { font-family: 'Playfair Display', serif; font-size: clamp(36px, 6vw, 72px); color: var(--text); letter-spacing: 0.05em; }
+    .success-name span { color: var(--accent); }
+    .success-sub { margin-top: 16px; font-size: 11px; letter-spacing: 0.3em; color: var(--muted); text-transform: uppercase; }
+    .redirect-hint { margin-top: 32px; font-size: 10px; letter-spacing: 0.25em; color: var(--muted); text-transform: uppercase; opacity: 0; animation: none; }
+    .redirect-hint.show { animation: fadeUp 0.6s ease 0.5s forwards; }
+    @keyframes revealChar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+    @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
+  </style>
+</head>
+<body>
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div id="fadeOverlay"></div>
+<div class="glow-1"></div>
+<div class="glow-2"></div>
+<a href="index.html" class="logo">sbstnbrn</a>
+<div class="scene">
+  <div class="label">Vervollständige den Namen</div>
+  <div class="name-row" id="nameRow"></div>
+  <div class="progress-wrap">
+    <div class="progress-label" id="progressLabel">0 / 5 Vokale platziert</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="hint">Ziehe die Vokale in die markierten Felder</div>
+  </div>
+</div>
+<div class="btn-group">
+  <div class="skip-btn" id="skipBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="4" x2="19" y2="20"/></svg>
+    <span>Überspringen</span>
+  </div>
+  <div class="reload-btn" onclick="location.reload()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    <span>Neu laden</span>
+  </div>
+</div>
+<div class="vowel-pool" id="vowelPool"></div>
+<div id="ghost"></div>
+<div class="success-overlay" id="successOverlay">
+  <div class="success-name">S<span>E</span>B<span>A</span>STI<span>A</span>N B<span>O</span>RN</div>
+  <div class="success-sub">Willkommen ✦</div>
+  <div class="redirect-hint" id="redirectHint">Weiterleitung zum Portfolio …</div>
+</div>
+<script>
+  // Custom cursor – only on non-touch devices
+  const isTouchDevice = () => window.matchMedia('(hover: none)').matches;
+  const cursor = document.getElementById('cursor');
+  const cursorRing = document.getElementById('cursorRing');
+  if (!isTouchDevice()) {
+    document.body.style.cursor = 'none';
+    let mouseX = 0, mouseY = 0, ringX = 0, ringY = 0;
+    document.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; cursor.style.left = mouseX+'px'; cursor.style.top = mouseY+'px'; });
+    function animateRing() { ringX += (mouseX-ringX)*0.12; ringY += (mouseY-ringY)*0.12; cursorRing.style.left = ringX+'px'; cursorRing.style.top = ringY+'px'; requestAnimationFrame(animateRing); }
+    animateRing();
+    document.querySelectorAll('.skip-btn, .reload-btn, .vowel-token').forEach(el => {
+      el.addEventListener('mouseenter', () => { cursor.style.width='20px'; cursor.style.height='20px'; cursorRing.style.width='60px'; cursorRing.style.height='60px'; });
+      el.addEventListener('mouseleave', () => { cursor.style.width='10px'; cursor.style.height='10px'; cursorRing.style.width='36px'; cursorRing.style.height='36px'; });
+    });
+  } else {
+    cursor.style.display = 'none';
+    cursorRing.style.display = 'none';
+  }
+
+  function redirectToPortfolio(delay) {
+    setTimeout(() => {
+      document.getElementById('fadeOverlay').classList.add('fade-out');
+      setTimeout(() => { window.location.href = 'portfolio.html'; }, 950);
+    }, delay);
+  }
+
+  const WORDS = [
+    [{ ch:'S',type:'c'},{ch:'E',type:'v',slotId:0},{ch:'B',type:'c'},{ch:'A',type:'v',slotId:1},{ch:'S',type:'c'},{ch:'T',type:'c'},{ch:'I',type:'v',slotId:2},{ch:'A',type:'v',slotId:3},{ch:'N',type:'c'}],
+    [{ ch:'B',type:'c'},{ch:'O',type:'v',slotId:4},{ch:'R',type:'c'},{ch:'N',type:'c'}]
+  ];
+  const VOWELS = ['E','A','I','A','O'];
+  const slotState = {0:null,1:null,2:null,3:null,4:null};
+  const slotEls = {}; const tokenEls = []; let landedCount = 0;
+
+  const nameRow = document.getElementById('nameRow');
+  WORDS.forEach((word, wi) => {
+    const wordDiv = document.createElement('div'); wordDiv.className = 'word';
+    word.forEach(({ch, type, slotId}, ci) => {
+      const el = document.createElement('div'); el.className = 'char';
+      if (type === 'c') { el.classList.add('consonant'); el.textContent = ch; el.style.animationDelay = `${0.5 + wi*0.3 + ci*0.06}s`; }
+      else { el.classList.add('slot'); el.dataset.slotId = slotId; el.dataset.correct = ch; slotEls[slotId] = el; }
+      wordDiv.appendChild(el);
+    }); nameRow.appendChild(wordDiv);
+  });
+
+  const pool = document.getElementById('vowelPool');
+  VOWELS.forEach((v, i) => {
+    const token = document.createElement('div'); token.className = 'vowel-token'; token.textContent = v; token.dataset.idx = i;
+    const xPct = 5 + Math.random() * 85; token.style.left = `calc(${xPct}vw - 28px)`;
+    const restRot = (Math.random()-0.5)*22, startRot = (Math.random()-0.5)*60, midRot = (Math.random()-0.5)*40, w1 = (Math.random()-0.5)*30, w2 = (Math.random()-0.5)*20;
+    const kf = `fall_${i}_${Date.now()}`;
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `@keyframes ${kf} { 0%{transform:translateY(-110vh) rotate(${startRot}deg);opacity:0} 10%{opacity:1} 40%{transform:translateY(-20vh) rotate(${midRot}deg)} 65%{transform:translateY(6px) rotate(${w1}deg)} 78%{transform:translateY(-10px) rotate(${w2}deg)} 88%{transform:translateY(4px) rotate(${restRot*0.5}deg)} 100%{transform:translateY(0) rotate(${restRot}deg);opacity:1} }`;
+    document.head.appendChild(styleEl);
+    const delay = 0.5 + i*0.22 + Math.random()*0.25, duration = 1.1 + Math.random()*0.5;
+    token.style.animation = `${kf} ${duration}s cubic-bezier(0.33,0,0.66,1) ${delay}s forwards`;
+    token.addEventListener('animationend', () => {
+      const rect = token.getBoundingClientRect(); token.style.animation = 'none'; token.style.left = rect.left+'px'; token.style.transform = `rotate(${restRot}deg)`; token.style.opacity = '1'; token._rot = restRot;
+      landedCount++; if (landedCount === VOWELS.length) resolveCollisions();
+    });
+    token.addEventListener('pointerdown', e => beginDrag(e, {type:'pool', idx:i}));
+    tokenEls.push(token); pool.appendChild(token);
+  });
+
+  function resolveCollisions() {
+    const GAP = 68, pos = tokenEls.map(t => parseFloat(t.style.left)+28);
+    for (let iter = 0; iter < 80; iter++) { let moved = false; for (let a=0;a<pos.length-1;a++) for (let b=a+1;b<pos.length;b++) { const d=pos[b]-pos[a]; if(Math.abs(d)<GAP){const push=(GAP-Math.abs(d))/2+0.5,dir=d>=0?1:-1; pos[a]-=push*dir; pos[b]+=push*dir; moved=true; } } if(!moved) break; }
+    pos.forEach((cx,i) => { const t=tokenEls[i],newLeft=Math.max(10,Math.min(window.innerWidth-66,cx-28)); t.style.transition='left 0.5s cubic-bezier(0.34,1.56,0.64,1)'; t.style.left=newLeft+'px'; t.style.transform=`rotate(${t._rot||0}deg)`; setTimeout(()=>{t.style.transition=''},600); });
+  }
+
+  const ghost = document.getElementById('ghost'); let activeDrag = null;
+  function beginDrag(e, source) {
+    e.preventDefault(); e.stopPropagation();
+    const originEl = e.currentTarget; originEl.setPointerCapture(e.pointerId); originEl.style.opacity = '0';
+    ghost.textContent = VOWELS[source.idx]; ghost.style.display = 'block'; ghost.style.left = e.clientX+'px'; ghost.style.top = e.clientY+'px';
+    activeDrag = {source, originEl}; originEl.addEventListener('pointermove', onMove); originEl.addEventListener('pointerup', onUp); originEl.addEventListener('pointercancel', onCancel);
+  }
+  function onMove(e) { if(!activeDrag) return; ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px'; ghost.style.display='none'; const under=document.elementFromPoint(e.clientX,e.clientY); ghost.style.display='block'; Object.values(slotEls).forEach(el=>el.classList.remove('drag-over')); under?.closest?.('.slot')?.classList.add('drag-over'); }
+  function onUp(e) { if(!activeDrag) return; ghost.style.display='none'; Object.values(slotEls).forEach(el=>el.classList.remove('drag-over')); const under=document.elementFromPoint(e.clientX,e.clientY),slotEl=under?.closest?.('.slot'); if(slotEl){handleDrop(parseInt(slotEl.dataset.slotId),slotEl,activeDrag.source);}else{if(activeDrag.source.type==='slot'){clearSlotDOM(activeDrag.source.slotId);updateProgress();}returnToPoolAnimated(activeDrag.source.idx,e.clientX,e.clientY);} endDrag(); }
+  function onCancel(e) { if(!activeDrag) return; ghost.style.display='none'; if(activeDrag.source.type==='slot'){clearSlotDOM(activeDrag.source.slotId);updateProgress();}returnToPoolAnimated(activeDrag.source.idx,parseFloat(ghost.style.left),parseFloat(ghost.style.top)); endDrag(); }
+  function endDrag() { if(!activeDrag) return; activeDrag.originEl.removeEventListener('pointermove',onMove); activeDrag.originEl.removeEventListener('pointerup',onUp); activeDrag.originEl.removeEventListener('pointercancel',onCancel); activeDrag=null; }
+
+  function returnToPoolAnimated(vowelIdx, fromX, fromY) {
+    const t=tokenEls[vowelIdx]; t.classList.remove('used');
+    const startX=fromX!=null?fromX-28:parseFloat(t.style.left), startY=fromY!=null?fromY-28:0, restY=window.innerHeight-20-56, fallDist=restY-startY, rot=t._rot||0, spinAngle=rot+(Math.random()-0.5)*40, kf=`refall_${vowelIdx}_${Date.now()}`;
+    const s=document.createElement('style');
+    s.textContent=`@keyframes ${kf}{0%{transform:translateY(0px) rotate(${spinAngle}deg) scaleY(1) scaleX(1);opacity:1}80%{transform:translateY(${fallDist*0.95}px) rotate(${rot*0.5}deg) scaleY(1) scaleX(1)}88%{transform:translateY(${fallDist}px) rotate(${rot}deg) scaleY(0.45) scaleX(1.6)}94%{transform:translateY(${fallDist-fallDist*0.04}px) rotate(${rot}deg) scaleY(1.15) scaleX(0.9)}100%{transform:translateY(${fallDist}px) rotate(${rot}deg) scaleY(1) scaleX(1)}}`;
+    document.head.appendChild(s);
+    t.style.transition='none'; t.style.bottom='auto'; t.style.top=startY+'px'; t.style.left=startX+'px'; t.style.opacity='1'; t.style.transform=`rotate(${spinAngle}deg)`;
+    t.getBoundingClientRect(); t.style.animation=`${kf} 0.45s cubic-bezier(0.55,0,1,1) forwards`;
+    t.addEventListener('animationend',function(){ t.style.animation='none'; t.style.top='auto'; t.style.bottom='20px'; t.style.transform=`rotate(${rot}deg)`; t.style.opacity='1'; resolveCollisionsAnimated(); },{once:true});
+  }
+
+  function resolveCollisionsAnimated() {
+    const GAP=68, pos=tokenEls.map(t=>t.classList.contains('used')?null:parseFloat(t.style.left)+28);
+    for(let iter=0;iter<80;iter++){let moved=false;for(let a=0;a<pos.length-1;a++)for(let b=a+1;b<pos.length;b++){if(pos[a]===null||pos[b]===null)continue;const d=pos[b]-pos[a];if(Math.abs(d)<GAP){const push=(GAP-Math.abs(d))/2+0.5,dir=d>=0?1:-1;pos[a]-=push*dir;pos[b]+=push*dir;moved=true;}}if(!moved)break;}
+    pos.forEach((cx,i)=>{if(cx===null)return;const t=tokenEls[i],newLeft=Math.max(10,Math.min(window.innerWidth-66,cx-28));t.style.transition='left 0.35s cubic-bezier(0.34,1.56,0.64,1)';t.style.left=newLeft+'px';t.style.transform=`rotate(${t._rot||0}deg)`;setTimeout(()=>{t.style.transition=''},400);});
+  }
+
+  function handleDrop(targetSlotId, slotEl, source) {
+    if(slotState[targetSlotId]!==null){const rect=slotEl.getBoundingClientRect();returnToPoolAnimated(slotState[targetSlotId],rect.left+rect.width/2,rect.top+rect.height/2);clearSlotDOM(targetSlotId);}
+    if(source.type==='slot') clearSlotDOM(source.slotId);
+    placeInSlot(targetSlotId, slotEl, source.idx, VOWELS[source.idx]);
+  }
+
+  function placeInSlot(slotId, slotEl, vowelIdx, vowelChar) {
+    slotState[slotId]=vowelIdx; const isCorrect=vowelChar===slotEl.dataset.correct;
+    const span=document.createElement('span'); span.className='placed-vowel'; span.textContent=vowelChar; span.dataset.idx=vowelIdx;
+    if(!isCorrect) span.classList.add('wrong');
+    span.addEventListener('pointerdown',e=>beginDrag(e,{type:'slot',idx:vowelIdx,slotId}));
+    slotEl.innerHTML=''; slotEl.appendChild(span); slotEl.classList.add('filled'); slotEl.classList.toggle('correct',isCorrect); slotEl.classList.toggle('wrong',!isCorrect);
+    tokenEls[vowelIdx].classList.add('used'); updateProgress();
+  }
+
+  function clearSlotDOM(slotId) { const el=slotEls[slotId]; el.innerHTML=''; el.classList.remove('filled','correct','wrong'); slotState[slotId]=null; }
+  function returnToPool(vowelIdx) { tokenEls[vowelIdx].classList.remove('used'); tokenEls[vowelIdx].style.opacity=''; }
+
+  let redirectTriggered = false;
+  function triggerSuccess() {
+    if (redirectTriggered) return;
+    redirectTriggered = true;
+    const overlay = document.getElementById('successOverlay');
+    const hint = document.getElementById('redirectHint');
+    overlay.classList.add('show');
+    hint.classList.add('show');
+    redirectToPortfolio(2000);
+  }
+
+  function updateProgress() {
+    const filled=Object.values(slotState).filter(v=>v!==null).length;
+    const correct=Object.entries(slotState).filter(([sid,vidx])=>vidx!==null&&VOWELS[vidx]===slotEls[sid].dataset.correct).length;
+    document.getElementById('progressLabel').textContent=`${filled} / ${VOWELS.length} Vokale platziert`;
+    document.getElementById('progressFill').style.width=`${(filled/VOWELS.length)*100}%`;
+    if(correct===VOWELS.length) setTimeout(triggerSuccess, 400);
+  }
+
+  document.getElementById('skipBtn').addEventListener('click', () => {
+    VOWELS.forEach((v,i) => { const slotEl=slotEls[i]; if(slotState[i]!==null){returnToPool(slotState[i]);clearSlotDOM(i);} placeInSlot(i,slotEl,i,v); });
+    setTimeout(triggerSuccess, 300);
+  });
+</script>
+</body>
+</html>
