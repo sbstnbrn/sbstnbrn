@@ -82,12 +82,47 @@
     @media (prefers-reduced-motion: reduce) {
       .teaser-media, .teaser-content { transform: none !important; }
     }
+
+    /* PASSWORT-GATE */
+    .gate { position: fixed; inset: 0; z-index: 1000; background: var(--black); display: flex; align-items: center; justify-content: center; padding: 2rem; transition: opacity 0.6s ease, visibility 0.6s; }
+    .gate.unlocked { opacity: 0; visibility: hidden; pointer-events: none; }
+    .gate-box { width: 100%; max-width: 340px; text-align: center; }
+    .gate-label { font-size: 0.7rem; letter-spacing: 0.25em; text-transform: uppercase; color: #666; margin-bottom: 1.5rem; }
+    .gate-title { font-family: 'Playfair Display', serif; font-style: italic; font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--white); margin-bottom: 2rem; }
+    .gate-form { display: flex; flex-direction: column; gap: 1.25rem; }
+    .gate-input {
+      width: 100%; background: transparent; border: none; border-bottom: 1px solid #444;
+      color: var(--white); font-family: 'DM Sans', sans-serif; font-size: 1rem; text-align: center;
+      padding: 0.6rem 0; letter-spacing: 0.05em; outline: none; transition: border-color 0.3s;
+    }
+    .gate-input:focus { border-color: var(--white); }
+    .gate-input.error { border-color: #e05555; }
+    .gate-submit {
+      font-size: 0.75rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--white);
+      background: transparent; border: 1px solid #444; padding: 0.8rem 1.5rem; cursor: pointer;
+      font-family: 'DM Sans', sans-serif; transition: border-color 0.3s, background 0.3s;
+    }
+    .gate-submit:hover { border-color: var(--white); background: rgba(255,255,255,0.06); }
+    .gate-error { font-size: 0.75rem; color: #e05555; letter-spacing: 0.05em; min-height: 1em; opacity: 0; transition: opacity 0.3s; }
+    .gate-error.show { opacity: 1; }
   </style>
 </head>
 <body>
 
   <div class="cursor" id="cursor"></div>
   <div class="cursor-ring" id="cursorRing"></div>
+
+  <div class="gate" id="gate">
+    <div class="gate-box">
+      <p class="gate-label">Geschützter Bereich</p>
+      <h1 class="gate-title">Projekte ansehen</h1>
+      <form class="gate-form" id="gateForm" autocomplete="off">
+        <input type="password" class="gate-input" id="gateInput" placeholder="Passwort" autocomplete="off" />
+        <button type="submit" class="gate-submit">Entsperren</button>
+        <p class="gate-error" id="gateError">Falsches Passwort — bitte erneut versuchen.</p>
+      </form>
+    </div>
+  </div>
 
   <nav>
     <a href="portfolio.html#home" class="nav-logo">sbstnbrn</a>
@@ -178,6 +213,44 @@
   </footer>
 
   <script>
+    // Passwort-Gate (leichte Hürde, kein echter Zugriffsschutz — der Seiteninhalt
+    // wird trotzdem an jeden Besucher ausgeliefert)
+    const GATE_HASH = 'df87bfa7519bb406db71792f7ac863b0c686312b5f35a50068109e03ee6dbcb8';
+    const GATE_KEY = 'sbstnbrn_projects_unlocked';
+    const gate = document.getElementById('gate');
+    const gateForm = document.getElementById('gateForm');
+    const gateInput = document.getElementById('gateInput');
+    const gateError = document.getElementById('gateError');
+
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    if (localStorage.getItem(GATE_KEY) === '1') {
+      gate.classList.add('unlocked');
+    } else {
+      gateInput.focus();
+    }
+
+    gateForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const hash = await sha256(gateInput.value);
+      if (hash === GATE_HASH) {
+        localStorage.setItem(GATE_KEY, '1');
+        gate.classList.add('unlocked');
+      } else {
+        gateInput.classList.add('error');
+        gateError.classList.add('show');
+        gateInput.value = '';
+        gateInput.focus();
+      }
+    });
+    gateInput.addEventListener('input', () => {
+      gateInput.classList.remove('error');
+      gateError.classList.remove('show');
+    });
+
     // Custom cursor – only on non-touch devices
     const isTouchDevice = () => window.matchMedia('(hover: none)').matches;
     const cursor = document.getElementById('cursor');
